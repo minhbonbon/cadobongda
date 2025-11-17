@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mock Football Betting</title>
+  <style>
+    /* ===== Reset & Base ===== */
+    :root{
+      --bg: #0f1724;
+      --card: #0b1220;
+      --accent: #06b6d4;
+      --accent-2: #7c3aed;
+      --muted: #9aa7b2;
+      --success: #10b981;
+      --danger: #ef4444;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Segoe UI Mono", "Helvetica Neue", monospace;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #061021 0%, #081225 60%);
+      color:#e6f0f2;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:24px;
+    }
+
+    /* ===== Layout ===== */
+    .app{
+      max-width:1100px;
+      margin:0 auto;
+      display:grid;
+      grid-template-columns: 1fr 380px;
+      gap:20px;
+      align-items:start;
+    }
+    header{
+      grid-column:1/3;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:6px;
+    }
+    header h1{
+      margin:0;
+      font-size:20px;
+      letter-spacing:0.4px;
+    }
+    header p{margin:0;color:var(--muted);font-size:13px;}
+
+    /* ===== Left (matches) ===== */
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+      padding:16px;
+      border-radius:var(--radius);
+      box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+      border:1px solid var(--glass);
+      backdrop-filter: blur(4px);
+    }
+    .matches-list{display:flex;flex-direction:column;gap:12px}
+    .match{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px;
+      border-radius:10px;
+      background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent);
+      border:1px solid var(--glass-2);
+      align-items:center;
+    }
+    .teams{
+      flex:1;
+      min-width:0;
+    }
+    .teams .line{
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    .team-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .score{color:var(--muted);font-size:13px}
+    .odds{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .odd{
+      background:rgba(255,255,255,0.03);
+      padding:6px 8px;
+      border-radius:8px;
+      min-width:62px;
+      text-align:center;
+      cursor:pointer;
+      border:1px solid transparent;
+    }
+    .odd.selected{
+      background: linear-gradient(90deg, rgba(6,182,212,0.12), rgba(124,58,237,0.09));
+      border:1px solid rgba(124,58,237,0.18);
+      box-shadow: 0 4px 12px rgba(7,10,19,0.6);
+    }
+    .meta{color:var(--muted);font-size:13px}
+
+    /* ===== Right (sidebar) ===== */
+    .sidebar{display:flex;flex-direction:column;gap:12px}
+    .balance{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:8px;
+    }
+    .balance .val{font-weight:700;font-size:20px}
+    .controls{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+    input[type="number"]{
+      width:100%;
+      padding:10px 12px;border-radius:10px;border:1px solid var(--glass-2);
+      background:transparent;color:inherit;font-size:14px;
+    }
+    button{
+      padding:10px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:600;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      color:#021018;
+    }
+    button.ghost{
+      background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);
+    }
+
+    /* ===== History & Leaderboard ===== */
+    .history{max-height:280px;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+    .bet-item{
+      background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;border:1px solid var(--glass-2);
+      display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;
+    }
+    .tag-win{color:var(--success);font-weight:700}
+    .tag-lose{color:var(--danger);font-weight:700}
+
+    /* ===== Footer small ===== */
+    .disclaimer{font-size:12px;color:var(--muted);padding:8px;border-radius:8px}
+
+    /* ===== Responsive ===== */
+    @media (max-width:980px){
+      .app{grid-template-columns:1fr; padding-bottom:60px}
+      header{flex-direction:column;align-items:flex-start;gap:8px}
+      .sidebar{order:2}
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <header>
+      <div>
+        <h1>Mock Football Betting</h1>
+        <p>Place virtual bets, simulate results, payouts </p>
+      </div>
+      <div style="text-align:right">
+        <p class="meta">Người dùng: <strong id="user-name">Bon</strong></p>
+        <p class="meta">Phiên bản: <strong>1.0</strong></p>
+      </div>
+    </header>
+
+    <!-- LEFT: Matches -->
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <strong>Trận đấu sắp tới</strong>
+          <div class="meta">Chọn cửa rồi đặt tiền ở khung bên phải</div>
+        </div>
+        <div>
+          <button id="shuffleBtn" class="ghost" title="Randomize odds">Randomize odds</button>
+        </div>
+      </div>
+
+      <div id="matches" class="matches-list"></div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button id="runMatches">Chạy kết quả (simulate)</button>
+        <button id="resetAll" class="ghost">Reset tất cả</button>
+      </div>
+
+      <div class="disclaimer" style="margin-top:12px">
+        <strong>Chú ý:</strong> Đây chỉ là mô phỏng học tập. Không dùng để cá cược thật. Mọi giao dịch là ảo.
+      </div>
+    </div>
+
+    <!-- RIGHT: Sidebar -->
+    <aside class="sidebar">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="meta">Số dư ảo</div>
+            <div class="balance"><div class="val" id="balance">0</div><div class="meta">credits</div></div>
+          </div>
+          <div style="text-align:right">
+            <div class="meta">Đặt cược đang chọn</div>
+            <div id="current-selection" class="meta">Chưa chọn</div>
+          </div>
+        </div>
+
+        <div class="controls" style="padding-top:12px">
+          <label class="meta">Số tiền cược (credits)</label>
+          <input id="betAmount" type="number" min="1" step="1" value="50" />
+          <button id="placeBet">Đặt cược</button>
+          <button id="clearSelection" class="ghost">Hủy chọn</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <strong>Lịch sử cược</strong>
+        <div class="history" id="history"></div>
+      </div>
+
+      <div class="panel">
+        <strong>Điều khiển nhanh</strong>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="topUp" class="ghost">+1000 credits (top-up)</button>
+          <button id="export" class="ghost">Export lịch sử</button>
+        </div>
+
+        <div style="margin-top:12px" class="meta">Ghi chú: Kết quả được random hoàn toàn. Không có real money.</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    /******************************************
+     * Mock Football Betting — Frontend only
+     * - Single file app
+     * - Uses localStorage to persist balance & history
+     * - Simulates match results randomly
+     ******************************************/
+
+    // ----- Initial mock data -----
+    const initialMatches = [
+      { id: 'm1', home: 'Man City', away: 'Arsenal', time: '2025-11-16 20:00', odds: { home: 1.75, draw: 3.80, away: 4.20 } },
+      { id: 'm2', home: 'Real Madrid', away: 'Barcelona', time: '2025-11-17 03:00', odds: { home: 2.20, draw: 3.10, away: 2.90 } },
+      { id: 'm3', home: 'Bayern', away: 'Dortmund', time: '2025-11-16 23:30', odds: { home: 1.90, draw: 3.60, away: 3.80 } },
+      { id: 'm4', home: 'Juventus', away: 'Inter', time: '2025-11-18 01:45', odds: { home: 2.40, draw: 3.00, away: 2.70 } },
+      { id: 'm5', home: 'Liverpool', away: 'Chelsea', time: '2025-11-19 20:00', odds: { home: 1.95, draw: 3.40, away: 3.60 } },
+    ];
+
+    // ----- App state -----
+    let matches = [];
+    let selection = null; // {matchId, pick: 'home'|'draw'|'away', odds}
+    let balance = 0;
+    let history = []; // array of bets
+
+    // ----- Storage keys -----
+    const STORAGE_BALANCE = 'mockbet_balance_v1';
+    const STORAGE_HISTORY = 'mockbet_history_v1';
+    const STORAGE_MATCHES = 'mockbet_matches_v1';
+
+    // ----- Helpers -----
+    function saveState(){
+      localStorage.setItem(STORAGE_BALANCE, JSON.stringify(balance));
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+      localStorage.setItem(STORAGE_MATCHES, JSON.stringify(matches));
+    }
+    function loadState(){
+      const b = localStorage.getItem(STORAGE_BALANCE);
+      const h = localStorage.getItem(STORAGE_HISTORY);
+      const m = localStorage.getItem(STORAGE_MATCHES);
+      if(m) matches = JSON.parse(m);
+      else matches = JSON.parse(JSON.stringify(initialMatches));
+      balance = b ? JSON.parse(b) : 1000;
+      history = h ? JSON.parse(h) : [];
+    }
+
+    function formatCredits(x){ return Number(x).toLocaleString('en-US'); }
+
+    // ----- UI rendering -----
+    const matchesContainer = document.getElementById('matches');
+    const balanceEl = document.getElementById('balance');
+    const historyEl = document.getElementById('history');
+    const currentSelEl = document.getElementById('current-selection');
+    const betAmountInput = document.getElementById('betAmount');
+
+    function renderMatches(){
+      matchesContainer.innerHTML = '';
+      for(const m of matches){
+        const div = document.createElement('div');
+        div.className = 'match';
+        div.dataset.matchId = m.id;
+
+        const teams = document.createElement('div');
+        teams.className = 'teams';
+        teams.innerHTML = `
+          <div class="line">
+            <div style="flex:1">
+              <div class="team-name">${m.home} <span style="color:var(--muted)">vs</span> ${m.away}</div>
+              <div class="meta">${m.time}</div>
+            </div>
+            <div class="meta" style="min-width:60px;text-align:right">ID: ${m.id}</div>
+          </div>
+        `;
+
+        const odds = document.createElement('div');
+        odds.className = 'odds';
+        const homeBtn = document.createElement('div');
+        homeBtn.className = 'odd';
+        homeBtn.textContent = `1 ${m.odds.home.toFixed(2)}`;
+        homeBtn.addEventListener('click', ()=>selectOdd(m.id,'home',m.odds.home, homeBtn));
+        const drawBtn = document.createElement('div');
+        drawBtn.className = 'odd';
+        drawBtn.textContent = `X ${m.odds.draw.toFixed(2)}`;
+        drawBtn.addEventListener('click', ()=>selectOdd(m.id,'draw',m.odds.draw, drawBtn));
+        const awayBtn = document.createElement('div');
+        awayBtn.className = 'odd';
+        awayBtn.textContent = `2 ${m.odds.away.toFixed(2)}`;
+        awayBtn.addEventListener('click', ()=>selectOdd(m.id,'away',m.odds.away, awayBtn));
+
+        // mark already selected
+        if(selection && selection.matchId === m.id){
+          if(selection.pick === 'home') homeBtn.classList.add('selected');
+          if(selection.pick === 'draw') drawBtn.classList.add('selected');
+          if(selection.pick === 'away') awayBtn.classList.add('selected');
+        }
+
+        odds.appendChild(homeBtn);
+        odds.appendChild(drawBtn);
+        odds.appendChild(awayBtn);
+
+        div.appendChild(teams);
+        div.appendChild(odds);
+        matchesContainer.appendChild(div);
+      }
+    }
+
+    function renderSidebar(){
+      balanceEl.textContent = formatCredits(balance);
+      if(selection){
+        const m = matches.find(mm=>mm.id===selection.matchId);
+        currentSelEl.innerHTML = `${m.home} vs ${m.away} — <strong>${pickToLabel(selection.pick)}</strong> @ ${selection.odds.toFixed(2)}`;
+      } else currentSelEl.textContent = 'Chưa chọn';
+      renderHistory();
+    }
+
+    function renderHistory(){
+      historyEl.innerHTML = '';
+      if(history.length === 0){
+        historyEl.innerHTML = `<div class="meta">Chưa có cược nào</div>`;
+        return;
+      }
+      for(const b of history.slice().reverse()){
+        const el = document.createElement('div');
+        el.className = 'bet-item';
+        const left = document.createElement('div');
+        left.style.minWidth='0';
+        left.innerHTML = `<div style="font-weight:700">${b.matchLabel}</div>
+                          <div class="meta">${new Date(b.time).toLocaleString()}</div>`;
+        const right = document.createElement('div');
+        right.style.textAlign='right';
+        const status = b.settled ? (b.won ? `<div class="tag-win">WIN +${formatCredits(b.payout)}</div>` : `<div class="tag-lose">LOSE -${formatCredits(b.amount)}</div>`) : `<div class="meta">Pending</div>`;
+        right.innerHTML = `<div>${pickToLabel(b.pick)} @ ${b.odds.toFixed(2)}</div>
+                           <div style="font-size:13px;color:var(--muted)">Bet: ${formatCredits(b.amount)}</div>
+                           ${status}`;
+        el.appendChild(left);
+        el.appendChild(right);
+        historyEl.appendChild(el);
+      }
+    }
+
+    // ----- Interactions -----
+    function pickToLabel(p){ return p === 'home' ? '1 (Home)' : p === 'draw' ? 'X (Draw)' : '2 (Away)'; }
+
+    function selectOdd(matchId, pick, odds, element){
+      // clear previous selection styling
+      document.querySelectorAll('.odd').forEach(o=>o.classList.remove('selected'));
+      element.classList.add('selected');
+      selection = { matchId, pick, odds };
+      renderSidebar();
+    }
+
+    document.getElementById('clearSelection').addEventListener('click', ()=>{
+      selection = null;
+      document.querySelectorAll('.odd').forEach(o=>o.classList.remove('selected'));
+      renderSidebar();
+    });
+
+    document.getElementById('placeBet').addEventListener('click', ()=>{
+      const amount = Number(betAmountInput.value);
+      if(!selection) return alert('Chưa chọn trận/cửa cược.');
+      if(!Number.isFinite(amount) || amount <= 0) return alert('Nhập số tiền cược hợp lệ (>0).');
+      if(amount > balance) return alert('Không đủ balance. Top-up hoặc giảm tiền cược.');
+      // place bet (pending until simulate)
+      const m = matches.find(mm=>mm.id === selection.matchId);
+      const bet = {
+        id: 'b' + Date.now(),
+        matchId: selection.matchId,
+        matchLabel: `${m.home} vs ${m.away}`,
+        pick: selection.pick,
+        odds: selection.odds,
+        amount: amount,
+        time: Date.now(),
+        settled: false,
+        won: false,
+        payout: 0
+      };
+      history.push(bet);
+      balance -= amount; // reserve stake immediately
+      saveState();
+      // clear selection ui
+      selection = null;
+      document.querySelectorAll('.odd').forEach(o=>o.classList.remove('selected'));
+      renderSidebar();
+    });
+
+    // simulate results for all unsettled bets
+    document.getElementById('runMatches').addEventListener('click', ()=>{
+      // For each match, generate random outcome with bias proportional to inverted odds (higher probability for lower odds)
+      const outcomes = {}; // matchId -> 'home'|'draw'|'away'
+      for(const m of matches){
+        outcomes[m.id] = randomOutcomeByOdds(m.odds);
+      }
+      // settle bets
+      let anySettled = false;
+      for(const b of history){
+        if(b.settled) continue;
+        const result = outcomes[b.matchId];
+        b.settled = true;
+        if(result === b.pick){
+          b.won = true;
+          b.payout = Math.round(b.amount * b.odds);
+          balance += b.payout; // payout includes stake (we already deducted stake earlier)
+        } else {
+          b.won = false;
+          b.payout = 0;
+          // stake already deducted at placement, so nothing to do
+        }
+        anySettled = true;
+      }
+      if(!anySettled) alert('Không có cược chờ xử lý.');
+      else {
+        saveState();
+        renderSidebar();
+        // show mini summary
+        const wins = history.filter(h=>h.settled && h.won).length;
+        alert('Kết quả đã chạy. Số cược thắng: ' + wins);
+      }
+    });
+
+    // randomize odds (small changes)
+    document.getElementById('shuffleBtn').addEventListener('click', ()=>{
+      for(const m of matches){
+        m.odds.home = +(m.odds.home * (1 + (Math.random()-0.5)*0.18)).toFixed(2);
+        m.odds.draw = +(m.odds.draw * (1 + (Math.random()-0.5)*0.18)).toFixed(2);
+        m.odds.away = +(m.odds.away * (1 + (Math.random()-0.5)*0.18)).toFixed(2);
+        // clamp
+        m.odds.home = Math.max(1.2, m.odds.home);
+        m.odds.draw = Math.max(1.2, m.odds.draw);
+        m.odds.away = Math.max(1.2, m.odds.away);
+      }
+      saveState();
+      renderMatches();
+    });
+
+    document.getElementById('topUp').addEventListener('click', ()=>{
+      balance += 1000;
+      saveState();
+      renderSidebar();
+      alert('+1000 credits added (mock).');
+    });
+
+    document.getElementById('resetAll').addEventListener('click', ()=>{
+      if(!confirm('Reset toàn bộ dữ liệu (balance, lịch sử, odds)?')) return;
+      localStorage.removeItem(STORAGE_BALANCE);
+      localStorage.removeItem(STORAGE_HISTORY);
+      localStorage.removeItem(STORAGE_MATCHES);
+      init();
+    });
+
+    document.getElementById('export').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(history, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mockbet_history.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // ----- Utility: random outcome weighted by implied probability from odds -----
+    function impliedProbFromOdds(o){
+      // approximate probability from decimal odds: p = 1/odd; but normalize across outcomes to sum 1
+      return 1/o;
+    }
+    function randomOutcomeByOdds(odds){
+      // odds: {home, draw, away}
+      const pHome = impliedProbFromOdds(odds.home);
+      const pDraw = impliedProbFromOdds(odds.draw);
+      const pAway = impliedProbFromOdds(odds.away);
+      const sum = pHome + pDraw + pAway;
+      const r = Math.random() * sum;
+      if(r < pHome) return 'home';
+      if(r < pHome + pDraw) return 'draw';
+      return 'away';
+    }
+
+    // ----- Init -----
+    function init(){
+      loadState();
+      // if no saved matches, seed initial
+      if(!matches || matches.length === 0) matches = JSON.parse(JSON.stringify(initialMatches));
+      // ensure there's a number balance
+      if(!Number.isFinite(balance)) balance = 1000;
+      renderMatches();
+      renderSidebar();
+    }
+
+    // run
+    init();
+
+    // small safety: warn user it's a simulation when trying to close
+    window.addEventListener('beforeunload', (e)=>{
+      // custom messages ignored in modern browsers, but keep simple
+      localStorage.setItem(STORAGE_BALANCE, JSON.stringify(balance));
+    });
+
+    // quick demo: populate if first time
+    (function firstTimeTopUp(){
+      if(!localStorage.getItem(STORAGE_BALANCE) && !localStorage.getItem(STORAGE_HISTORY)){
+        balance = 1000;
+        saveState();
+        renderSidebar();
+      }
+    })();
+
+  </script>
+</body>
+</html>
